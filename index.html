@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 模型观测站 · 国内外大模型追踪</title>
+<link rel="stylesheet" href="css/style.css?v=17">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛰️</text></svg>">
+</head>
+<body>
+
+<div class="layout">
+  <!-- ============ 侧边导航 ============ -->
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-logo">🛰️</div>
+      <div>
+        <h1>AI 模型观测站</h1>
+        <p class="brand-sub">国内外大模型追踪 · 数据截至 2026-08</p>
+      </div>
+    </div>
+
+    <nav class="nav" id="nav">
+      <a href="#overview" class="nav-item" data-view="overview">
+        <span class="nav-ico">📡</span><span>总览</span>
+      </a>
+      <a href="#latest" class="nav-item" data-view="latest">
+        <span class="nav-ico">🔥</span><span>最新发布</span>
+      </a>
+      <a href="#vendors" class="nav-item" data-view="vendors">
+        <span class="nav-ico">🏢</span><span>厂商图鉴</span>
+      </a>
+      <a href="#models" class="nav-item" data-view="models">
+        <span class="nav-ico">🗂️</span><span>模型库</span>
+      </a>
+      <a href="#timeline" class="nav-item" data-view="timeline">
+        <span class="nav-ico">📈</span><span>发布时间线</span>
+      </a>
+      <a href="#compare" class="nav-item" data-view="compare">
+        <span class="nav-ico">⚖️</span><span>模型对比</span>
+      </a>
+      <a href="#pricing" class="nav-item" data-view="pricing">
+        <span class="nav-ico">💰</span><span>价格榜</span>
+      </a>
+      <a href="#bench" class="nav-item" data-view="bench">
+        <span class="nav-ico">🏆</span><span>性能榜</span>
+      </a>
+    </nav>
+
+    <div class="sidebar-foot">
+      <button class="btn ghost" id="btn-open-readme">📖 数据说明</button>
+      <p class="foot-note">纯静态应用 · 零依赖<br>数据可在 <code>js/data.js</code> 中更新</p>
+    </div>
+  </aside>
+
+  <!-- ============ 主内容区 ============ -->
+  <main class="main" id="main">
+    <div id="view"><!-- 视图由 js/app.js 渲染 --></div>
+
+    <footer class="main-foot">
+      <p>AI 模型观测站 · 一个用于追踪国内外大模型演进的纯静态应用</p>
+      <p class="muted">标注说明：无徽标 = 官方确认 ｜ <span class="chip chip-media">媒体</span> = 媒体报道 ｜ <span class="chip chip-community">待证实</span> = 社区消息 ｜ <span class="chip chip-preview">训练中</span> = 未正式发布</p>
+    </footer>
+  </main>
+</div>
+
+<!-- ============ 弹窗：模型详情 / 数据说明 ============ -->
+<div class="modal-mask" id="modal-mask" hidden>
+  <div class="modal" id="modal">
+    <button class="modal-close" id="modal-close" aria-label="关闭">✕</button>
+    <div id="modal-body"></div>
+  </div>
+</div>
+
+<script src="js/data.js?v=17"></script>
+<script src="js/tech.js?v=17"></script>
+<script src="js/bench.js?v=17"></script>
+<script src="js/rank.js?v=17"></script>
+<script src="js/app.js?v=17"></script>
+</body>
+</html>
