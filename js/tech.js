@@ -26,6 +26,10 @@ const TECH = {
   'gpt-5-4': { arch: '未公开（官方未披露架构细节）', traits: ['官方产品页已列出', '2026 年迭代版本'] },
   'gpt-5-5': { arch: '未公开（媒体未披露架构细节）', traits: ['ChatGPT 默认模型', '2026 年高频迭代一环'] },
   'gpt-5-6': { arch: '三档家族架构：Sol（旗舰）/ Terra（均衡）/ Luna（轻量），支持 max/ultra 多智能体协作模式', traits: ['档位化产品线', '多智能体协作', 'Codex 并入 ChatGPT'] },
+  'gpt-6-astra': { arch: '新一代旗舰（官方未完整披露架构）：生产版对网络攻击能力做限制输出', traits: ['新一代旗舰首发', '首个触发"关键"网络能力阈值', 'DevDay 2026 主角'] },
+  'gpt-6-sol': { arch: 'GPT-6 家族档位化扩容：Sol 旗舰档 / Luna 极致轻量档（Astra 代际能力下沉）', traits: ['档位化定价', 'Luna 刷新 API 价格地板', '全渠道 + 日 0 云接入'] },
+  'gpt-6-1-sol': { arch: 'GPT-6.1 迭代：编码与计算机操作（computer use）链路强化', traits: ['编码 / computer use 增强', '价格约为 Astra 的 1/5'] },
+  'gpt-6-1-astra': { arch: '原计划 10 月发布的 GPT-6.1 Astra（因内部安全测试被搁置，未发布）', traits: ['安全测试未过关', '搁置（据报道）'] },
 
   /* ============ Anthropic ============ */
   'claude-1': { arch: 'Transformer 语言模型 + HHH（有用/诚实/无害）偏好对齐训练', traits: ['安全性优先设计', 'Constitutional AI 的前身探索'] },
@@ -40,8 +44,12 @@ const TECH = {
   'claude-4-5-opus': { arch: 'Opus 旗舰：推理力度（effort）可调，高力度下深度思考', traits: ['effort 参数控制算力', 'SWE-bench 80.9%', '价格降至原 1/3'] },
   'claude-sonnet-4-6': { arch: '未公开（媒体披露的过渡版本）', traits: ['Sonnet 线迭代'] },
   'claude-fable-5': { arch: '未公开（社区消息，官方未确认）', traits: ['定位超旗舰', '待官方证实'] },
+  'claude-fable-5-1': { arch: 'Fable 5 迭代：同权重双护栏体系（Fable 5.1 标准档 / Mythos 5.1 强化护栏档），1M 上下文 / 128K 输出', traits: ['同权重双护栏', '缓存读降价 75%', 'AA 智能指数 66 第一'] },
   'claude-sonnet-5': { arch: '未公开（代号 Fennec，社区消息）', traits: ['Agentic 能力强化', '高性价比'] },
   'claude-opus-5': { arch: '未公开（社区消息）', traits: ['半价逼近旗舰', '待官方证实'] },
+  'claude-opus-5-5': { arch: '未公开（Opus 线迭代，官方未完整披露）', traits: ['Agentic 基准超 Fable 5.1', '较 Opus 5 降价 20%'] },
+  'claude-sonnet-5-5': { arch: '未公开（Sonnet 5 迭代：输出效率优化，官方未完整披露）', traits: ['同价提速 30%+', '多数工作最高省 30%'] },
+  'claude-haiku-5-5': { arch: '未公开（Haiku 线速度优先迭代）', traits: ['摘要 / 子代理 / 浏览器使用', '速度优先'] },
 
   /* ============ Google DeepMind ============ */
   'gemini-1': { arch: '原生多模态 Transformer：文本/图像/音频/视频从预训练起联合建模（非后接适配器）+ TPU v4/v5e 训练', traits: ['原生多模态起步', '三档产品线', 'MMLU 首破 90%'] },
@@ -50,7 +58,17 @@ const TECH = {
   'gemini-2-5-pro': { arch: '"思考预算"（thinking budget）可控的推理模型：按需分配推理计算', traits: ['思考预算可调', 'LMArena 登顶', '全模态输入'] },
   'gemini-3-pro': { arch: 'Deep Think 深度思考 + Agentic 执行引擎 + 2M 上下文规划', traits: ['深度思考模式', 'Antigravity 开发平台', '长上下文 Agentic'] },
   'gemini-3-1-pro': { arch: 'Gemini 3 Pro 的核心智能升级版（训练配方与推理优化）', traits: ['复杂任务处理', '全产品线铺开'] },
+  'gemini-3-flash': { arch: 'Gemini 3 代轻量多模态架构（Flash 线，细节官方未完整披露）', traits: ['快速/经济定位', '与 3 Pro 同期'] },
+  'gemini-3-1-flash-lite': { arch: 'Flash-Lite 轻量子线（成本/速度极致优化）', traits: ['低成本高频场景'] },
+  'gemini-3-5-flash': { arch: '3.5 代 Flash 轻量多模态架构（官方未完整披露）', traits: ['性能/速度再平衡'] },
+  'gemini-3-5-flash-lite': { arch: 'Flash-Lite 子档（3.5 代）', traits: ['极致性价比'] },
+  'gemini-3-6-flash': { arch: '3.6 代 Flash 迭代（官方未完整披露）', traits: ['高频迭代'] },
+  'gemini-3-7-flash': { arch: '3.7 代 Flash 迭代（官方未完整披露）', traits: ['3.8 发布前主力 Flash'] },
   'gemini-3-5-pro': { arch: '未公开（传闻企业预览中）', traits: ['待官方发布'] },
+  'gemini-3-8-flash': { arch: 'Gemini Flash 线轻量多模态架构（代号 Skimaki，官方未完整披露）', traits: ['Flash 最新稳定版', 'Terminal-Bench 2.1: 90.8', '302–313 tok/s 高吞吐'] },
+  'gemini-3-8-flash-cyber': { arch: 'Gemini 3.8 Flash 网络安全特化版（面向防御者，Fairwind 项目 gated 接入）', traits: ['防御者专用', '正确补丁 2.6×（Chrome 评测）'] },
+  'gemini-omni-flash': { arch: '视频生成/编辑模型（gemini-omni-1.1-flash，架构细节官方未完整披露）', traits: ['官方 API 文档 2026-09 收录', '视频生成/编辑'] },
+  'gemini-4-argon': { arch: '官方文档：Gemini 4 系列旗舰推理模型（gemini-4-argon，稳定版），1M 上下文、长解码最高 1M tokens；架构细节未披露', traits: ['稳定版旗舰推理', '1M 上下文', '长解码 1M tokens'] },
 
   /* ============ xAI ============ */
   'grok-1': { arch: '314B 参数 Transformer（后开源权重），接入 X 平台实时检索增强', traits: ['实时信息流', '幽默人设', '314B 权重开源'] },
@@ -60,7 +78,10 @@ const TECH = {
   'grok-3': { arch: 'Colossus 约 20 万卡 GPU 集群训练 + Think 思考模式 + DeepSearch 智能体检索', traits: ['超大规模算力', '思考模式', '实时检索'] },
   'grok-4': { arch: '多智能体并行推理（Heavy 版多实例并行求解投票）+ 强化学习思维链', traits: ['Multi-Agent 投票', 'HLE 当时最强', '原生工具使用'] },
   'grok-4-1': { arch: 'Grok-4 优化版：情感智商（EQ）与长对话一致性增强', traits: ['情感智能', '全端覆盖（grok.com / X / App）'] },
-  'grok-5': { arch: '训练中（10 万卡级集群，2025-10 启动），官方称冲击 AGI 级', traits: ['跳票中', '目标 AGI 级'] },
+  'grok-4-5': { arch: '未公开（编程 / Agentic / 知识工作特化迭代）', traits: ['$2/$6 高性价比', 'SpaceXAI 旗舰'] },
+  'grok-4-6': { arch: '未公开（500K 上下文 + 多模态扩展）', traits: ['GitHub Copilot 接入', 'Amazon Bedrock 上架'] },
+  'grok-4-7': { arch: '未公开（编程特化：更强自我检查 self-checking）', traits: ['500K 上下文', '编程特化'] },
+  'grok-5': { arch: '训练中（10 万卡级集群，2025-10 启动），官方称冲击 AGI 级；已预告 4.8（2.5T，C++ 训练栈）', traits: ['跳票中', '目标 AGI 级', '4.8/4.9 已官宣参数规模'] },
 
   /* ============ Meta ============ */
   'llama-1': { arch: 'Transformer 解码器 + RMSNorm 前置归一化 + SwiGLU 激活 + RoPE 旋转位置编码', traits: ['开源基座模板', '数据质量优先于参数规模', '研究许可'] },
@@ -73,6 +94,7 @@ const TECH = {
   'llama-4-maverick': { arch: '17B 激活 / 128 专家 MoE + 原生多模态联合预训练', traits: ['大专家数 MoE', '对标 GPT-4o / DeepSeek-V3'] },
   'llama-4-behemoth': { arch: '约 2 万亿参数 MoE（28B 激活 / 16 专家），作为教师模型', traits: ['2T 级', '持续跳票未发布'] },
   'llama-glimmer': { arch: '30B 参数，面向本地 Agent 工作流优化（单台 PC/Mac 可跑）', traits: ['本地 Agent', '端侧友好'] },
+  'muse-spark-1-3': { arch: '未公开（Muse 系列旗舰，官方未完整披露）', traits: ['混合均价约 $0.10/百万', '工具调用 -20% / tokens -25%', '开放权重版在路线图'] },
 
   /* ============ 字节跳动 ============ */
   'skylark': { arch: 'Transformer + 大规模中英文混合语料训练', traits: ['首批备案', '抖音/飞书生态底座'] },
@@ -94,9 +116,16 @@ const TECH = {
   'qwen3-5-plus': { arch: '未公开（除夕发布的开年旗舰）', traits: ['2026 迭代序幕'] },
   'qwen3-5-omni': { arch: '全模态统一架构：文本/图片/音频/音视频理解与交互', traits: ['四模态统一', 'Flash 轻量版'] },
   'qwen3-7-max': { arch: '万亿级 MoE 预览版', traits: ['峰会双旗舰', '预览阶段'] },
-  'qwen3-8-max': { arch: '基于 Qwen3.5 架构的迭代旗舰', traits: ['8 月最新闭源旗舰'] },
+  'qwen3-8-max': { arch: '基于 Qwen3.5 架构的迭代旗舰（0902 快照起 1M 上下文）', traits: ['8 月旗舰 · 9 月 0902 快照', '1M 上下文 / $2/$6'] },
+  'qwen3-8-omni-flash': { arch: '全模态 Omni 架构（Qwen3.8 代）：文本/图像/音频/视频统一理解', traits: ['四模态统一', 'Omni 档轻量款'] },
+  'qwen3-8-max-prime': { arch: '未公开（Max 高配档，官方称吞吐优化）', traits: ['Max 高配档', '宣称 1.5–2× 吞吐（实测待验证）'] },
+  'qwen-image-2-1': { arch: '文生图扩散管线：diffusers QwenImage21Pipeline（约 7.1B），研究许可', traits: ['约 7.1B 文生图', 'diffusers 管线', '研究许可（非商用）'] },
+  'qwen-image-2-1-turbo': { arch: 'Qwen-Image-2.1 的 Turbo 加速版（同一 QwenImage21Pipeline，约 7.1B）', traits: ['快速出图', '约 7.1B', '研究许可（非商用）'] },
   'qwen3-8-2t': { arch: '稀疏 MoE：2.4 万亿总参 / 约 950 亿激活 + 混合注意力机制', traits: ['全球最大开源模型之一', '混合注意力'] },
   'qwen3-8-flash': { arch: '125B MoE 轻量架构，训练成本仅为前代 1/9', traits: ['极致成本', 'MoE 轻量'] },
+  'qwen3-8-27b': { arch: '约 27.8B 稠密多模态（Qwen3.5 架构系，image-text-to-text）', traits: ['Apache 2.0', '多模态稠密'] },
+  'qwen3-8-flash-next': { arch: 'MoE 实验预览：125B 总参 / 6B 激活 + 51B n-gram 嵌入 + 4B MTP（512 专家，激活 10 路由 + 1 共享），Gated DeltaNet + QSA 混合注意力，含视觉编码器', traits: ['面向 Qwen4 架构的预览', '激活仅 6B', '原生 256K 可扩 1M', '编码/智能体/多模态全面领先'] },
+  'qwen-drive-1-0': { arch: '自动驾驶视觉语言基础模型：底座 Qwen3.5-4B + BEV 3D 感知头 + flow matching 运动规划头（planner-sft / planner-rl）', traits: ['3D 感知 + VQA + 规划统一', 'Apache 2.0'] },
 
   /* ============ 深度求索 ============ */
   'deepseek-coder': { arch: 'Transformer + 仓库级代码预训练（Fill-in-the-Middle 中间填充目标）', traits: ['项目级代码理解', 'MIT 开源'] },
@@ -110,6 +139,9 @@ const TECH = {
   'v3-2': { arch: 'DSA 稀疏注意力转正版（MLA → DSA 演进）', traits: ['DSA 架构正式版'] },
   'deepseek-v4-preview': { arch: '新一代 V4 架构（官方未完整披露），全系列支持百万级上下文', traits: ['1M 上下文', '编码能力跃迁（据报道）'] },
   'deepseek-v4-pro': { arch: 'V4 系列旗舰版 + 1M 上下文（架构细节官方未完整披露）', traits: ['旗舰 + Flash 双版本', '新定价方案'] },
+  'deepseek-v4-flash': { arch: 'V4 系列轻量版（结构同 V4-Flash 预览版，后训练重做：Agent 能力强化）', traits: ['Agent 大幅增强', '原生 Responses API', 'Terminal Bench 2.1: 82.7'] },
+  'deepseek-v4-1-flash': { arch: '因果编码器-解码器（CED）：40 层 = 20 层编码器 + 20 层解码器，解码器全局 KV 由编码器末层隐状态投影而来；CSA2 稀疏注意力（Full / Reindex / Reuse 三种静态模式，共享 KV 与索引器 K、复用 Top-K 索引）；FP4 主 KV 缓存 + SWA Bounded Replay；MoE：1 共享 + 384 路由专家、每 token 激活 6 个；另有 Single-Pass mHC、Engram 条件记忆（196B）、DSpark 推测解码；视觉端 DeepSeek-ViT + 2 层 MLP 投影器', traits: ['KV 缓存约 890 bytes/token ≈ V4-Flash 的 1/4', '原生多模态，1M 上下文', '45T tokens 从零训练，64K→1M 序列扩展', 'SFT → RL → 在线策略蒸馏；MIT 开源'] },
+  'deepseek-v4-1-flash-1017': { arch: 'V4.1-Flash 的 1017 更新版：同规格 763B（CED + CSA2 + FP4 KV），后训练与 Harness 适配优化（DeepSeek Harness / CodeBuddy / WorkBuddy）', traits: ['HLE 42.6 · DeepSWE 1.1 77.0', '缩短任务耗时与输出长度', '性能-费用帕累托最优（官方口径）', 'MIT 开源 · API 价格不变'] },
   'v4-flash-vision': { arch: 'V4-Flash + 视觉编码器（实验性多模态）', traits: ['DeepSeek 首个视觉模型', '实验性质'] },
 
   /* ============ 月之暗面 ============ */
@@ -120,7 +152,8 @@ const TECH = {
   'kimi-k2-thinking': { arch: 'K2 基座 + 思维链强化学习，支持 300 步连续工具调用', traits: ['长程 Agent 推理', 'HLE 44.9% 超 GPT-5', '开源'] },
   'kimi-k2-5': { arch: 'K2 迭代：加入视觉 + GUI 操作能力（视觉 Agent）', traits: ['开源转折点', 'GUI 自动化'] },
   'kimi-k2-6': { arch: 'K2 系迭代版本', traits: ['Cursor 等产品底座'] },
-  'kimi-k3': { arch: '全新架构（官方宣传 2.8 万亿参数，细节未完整披露）', traits: ['全球参数量最大开源模型', '全新架构设计', '接近 Anthropic 前沿水平'] },
+  'kimi-k2-7-code': { arch: 'K2 系代码特化版（细节官方未完整披露）', traits: ['编程场景特化', '官方 HF 上架'] },
+  'kimi-k3': { arch: '全新架构（官方宣传 2.8 万亿参数，细节未完整披露）', traits: ['全球参数量最大开源模型', 'GPQA Diamond 93.5 开源最高（据报道）', 'Amazon Bedrock GA'] },
 
   /* ============ 智谱 ============ */
   'glm-130b': { arch: 'GLM 自回归填空（autoregressive blank infilling）架构，1300 亿参数', traits: ['中英双语', 'INT4 量化部署', 'ICLR 论文'] },
@@ -132,9 +165,12 @@ const TECH = {
   'glm-4-6': { arch: 'GLM-4.5 架构迭代 + 200K 上下文', traits: ['真实编程增强', '前端代码强'] },
   'glm-5': { arch: '新一代 GLM 基座（细节未完整披露），编程与 Agent 深度强化', traits: ['开源编程/Agent 领先', '2026 开年旗舰'] },
   'glm-5-turbo': { arch: '面向工具调用与 Skills 编排特化优化的基座模型', traits: ['多步任务稳定性', 'Agent 工具链'] },
+  'glm-5-1': { arch: 'GLM-5 系旗舰迭代（细节官方未完整披露）：多轮 SFT + 强化学习 + 过程质量评估', traits: ['8 小时连续自主工作', '官方称对齐 Claude Opus 4.6', '长任务稳定性强化'] },
   'glm-5-2': { arch: 'GLM-5 架构迭代版', traits: ['年中迭代'] },
   'glm-5-3': { arch: '基座不变 + 极致后训练 Scaling（大规模可验证奖励的强化学习，聚焦编程与网络安全）', traits: ['后训练 Scaling 标杆', '可验证奖励强化学习', '面向复杂软件工程'] },
-  'glm-5-3-flash': { arch: '稀疏注意力 + 线性注意力混合架构（开源前沿模型首例）', traits: ['混合注意力架构', '长上下文成本大降'] },
+  'glm-5-3-flash': { arch: '线性注意力 + 稀疏注意力混合架构：320B 总参 / 18B 激活，原生融入视觉（界面观察与交互反馈闭环）', traits: ['混合注意力架构', '原生多模态视觉', '文档/金融工作流', '计算量与 KV 缓存大降'] },
+  'glm-5-3-flashx': { arch: 'GLM-5.3-Flash 的开放权重版', traits: ['开放权重', '1M 上下文', '$0.37/$1.25 极低价'] },
+  'glm-5-3-prime': { arch: '未公开（GLM-5.3 高配档）', traits: ['1M 上下文', '高配档'] },
 
   /* ============ MiniMax ============ */
   'abab-5-5': { arch: 'MoE 混合专家架构（国内较早采用）', traits: ['早期 MoE 实践', 'C 端产品矩阵底座'] },
@@ -144,7 +180,11 @@ const TECH = {
   'minimax-m2': { arch: '230B 总参 / 仅 10B 激活的超轻 MoE，Agent 原生设计（交错思考 interleaved thinking）', traits: ['10B 激活极致轻量', '思考-工具-思考交错', '云本地环境打通'] },
   'minimax-m2-1': { arch: 'M2 架构迭代：多语言编程强化', traits: ['代码工程体验', 'highspeed 高速版'] },
   'minimax-m2-5': { arch: 'Agent 原生生产级架构（全栈交付：后端逻辑 + 数据库设计）', traits: ['对标 Claude Opus 4.6', '真全栈交付', 'PC 多端部署'] },
-  'minimax-m2-7': { arch: 'Agent 场景特化迭代（媒体披露）', traits: ['AI 智能体场景'] },
+  'minimax-m2-7': { arch: 'Agent 场景特化迭代（官方 HF 权重可用）', traits: ['AI 智能体场景'] },
+  'minimax-m3': { arch: 'MoE 稀疏架构（MiniMaxM3Sparse，约 427B 总参）+ 多模态理解（图像/视频）', traits: ['旗舰 MoE', '多模态 + Agent', '社区许可开源'] },
+  'minimax-h3': { arch: '音视频联合生成架构（约 33B）：文/图/视频输入 → 视频 + 同步音频输出', traits: ['音视频同步生成', '参考图生音视频', '海螺视频线新一代'] },
+  'minimax-music3': { arch: '文生音乐模型（MiniMaxMusic3ForConditionalGeneration，约 2.4B）', traits: ['text-to-music', '轻量 2.4B', 'SGLang-Omni 推理'] },
+  'minimax-m3-1-flash': { arch: 'M3 系轻量编码模型（M3.1-Flash，官方开源权重；架构细节未完整披露）', traits: ['编码 / Agent 场景轻量档', '官方 HF 开源（2026-10-17）', '由 9-27 Preview 转正'] },
 
   /* ============ 腾讯 ============ */
   'hunyuan-1': { arch: '自研大模型（传 MoE 混合专家，官方未确认细节），全生态产品接入', traits: ['微信/腾讯云/会议全生态', '万亿级参数传闻', '早期中文旗舰'] },
@@ -158,5 +198,10 @@ const TECH = {
   'hunyuan-image-3': { arch: '原生多模态统一架构文生图模型：80B MoE，图文联合建模', traits: ['当时最大开源文生图', '原生多模态'] },
   'hunyuan-video-15': { arch: '8.3B 轻量视频 DiT：支持高分辨率生成，蒸馏后消费级显卡可部署', traits: ['轻量高清', '低成本部署'] },
   'hunyuan-hy3': { arch: '未公开（规格待补充，以官方公告为准）', traits: ['待补充规格'] },
-  'hunyuan-hy4': { arch: '未公开（规格待补充，以官方公告为准）', traits: ['最新一代旗舰（2026-09）', '待补充规格'] },
+  'hunyuan-hy4': { arch: 'MoE：770B 总参 / 49B 激活，1M 上下文', traits: ['Apache 2.0 发布即开源', '预览版'] },
+  'hunyuan-hy-image-3-5': { arch: '专业级文生图模型（预览版，细节未披露）', traits: ['专业级图像生成', 'HunyuanImage 线迭代'] },
+
+  /* ============ 小米 ============ */
+  'mimo-v2-6-pro': { arch: 'MoE：1.02T 总参 / 42B 激活，MIT 开源', traits: ['AA 智能指数 46 开源新高', '1M 上下文', 'UltraSpeed 高速档'] },
+  'mimo-v2-6-flash': { arch: '未公开（轻量档）', traits: ['$0.14/$0.28 极低价', '1M 上下文'] },
 };

@@ -130,10 +130,13 @@ const state = {
   vendorId: null,
   filters: { q: '', region: 'all', company: 'all', open: 'all' },
   timelineRegion: 'all',
+  latestSort: 'time',      // 最新发布：'time' 按时间顺序 | 'company' 按模型厂商
   priceMetric: 'output',   // 'output' | 'input'
   priceRegion: 'all',
   priceCompare: ['gpt-5-6', 'claude-4-5-opus', 'deepseek-v4-pro', 'kimi-k3'],  // 价格对比预选
   bench: 'swe',            // 性能榜当前选中的基准 id
+  authTab: 'sms',          // 登录页当前标签：sms | pass | reg
+  authCaptcha: '',         // 登录页图形验证码答案
   compare: [],          // 选中的模型 id，最多 4 个
   expanded: new Set(),  // 模型库中展开的行
 };
@@ -154,6 +157,7 @@ function loadState() {
     if (s.priceMetric === 'input' || s.priceMetric === 'output') state.priceMetric = s.priceMetric;
     if (['all', 'us', 'cn'].includes(s.priceRegion)) state.priceRegion = s.priceRegion;
     if (['all', 'us', 'cn'].includes(s.timelineRegion)) state.timelineRegion = s.timelineRegion;
+    if (['time', 'company'].includes(s.latestSort)) state.latestSort = s.latestSort;
   } catch (e) { /* 存储损坏时静默忽略，用默认状态 */ }
 }
 
@@ -168,13 +172,14 @@ function saveState() {
       priceMetric: state.priceMetric,
       priceRegion: state.priceRegion,
       timelineRegion: state.timelineRegion,
+      latestSort: state.latestSort,
     }));
   } catch (e) { /* 隐私模式 / 配额不足时忽略 */ }
 }
 
 /* ---------- 路由 ---------- */
 
-const VIEWS = ['overview', 'latest', 'vendors', 'models', 'timeline', 'compare', 'pricing', 'bench'];
+const VIEWS = ['overview', 'latest', 'vendors', 'models', 'timeline', 'compare', 'pricing', 'bench', 'arch', 'login'];
 
 function router() {
   const hash = location.hash.replace('#', '') || 'overview';
@@ -201,7 +206,10 @@ function render() {
     case 'compare':  el.innerHTML = viewCompare();  bindCompare(); break;
     case 'pricing':  el.innerHTML = viewPricing();  bindPricing(); break;
     case 'bench':    el.innerHTML = viewBench();    bindBench();   break;
+    case 'arch':     el.innerHTML = viewArch();                    break;
+    case 'login':    el.innerHTML = viewLogin();    bindLogin();   break;
   }
+  renderAuthBox();
   saveState();  // 状态变化后持久化（视图切换也一并保存，成本可忽略）
 }
 
@@ -219,7 +227,7 @@ function viewOverview() {
     const all = modelsOf(id);
     // 现役旗舰：排除传闻与训练中（preview）条目，避免把预告模型当旗舰
     const arr = all.filter(x => x.status !== 'rumor' && x.status !== 'preview');
-    const m = arr.length ? arr[arr.length - 1] : all[all.length - 1];
+    const m = arr.length ? arr[arr.length - 1] : all[0];
     return `<div class="flagship-row">
       ${companyLogo(c)}
       <div style="flex:1;min-width:0">
@@ -245,8 +253,8 @@ function viewOverview() {
 
   <div class="hero">
     <h2>2026：Agent 与超级开源之年</h2>
-    <p>国内阵营进入万亿参数开源竞赛（Kimi K3 2.8T、Qwen3.8-2.4T），DeepSeek V4 与 GLM-5.3 在长上下文与编程上快速逼近国际前沿；
-      国外阵营则以 GPT-5.6（Sol/Terra/Luna）、Claude Opus 5、Gemini 3.1 Pro 为代表，把主战场转向 Agent 执行与知识工作。</p>
+    <p>国内阵营进入万亿参数开源竞赛（Kimi K3 2.8T、Qwen3.8-2.4T），DeepSeek V4.1-Flash 与 GLM-5.3 在长上下文与编程上快速逼近国际前沿，小米 MiMo V2.6 Pro 更创下开源权重智能指数新高；
+      国外阵营 9 月集体跨入 GPT-6 代际（Astra / Sol / Luna），Claude Fable 5.1 与 Opus 5.5 同月连发、Grok 4.7 特化编程，主战场已转向 Agent 执行与安全可控。</p>
   </div>
 
   <div class="stat-grid">
@@ -276,29 +284,104 @@ function viewOverview() {
 /* ============================================================
  * 模块二：最新发布
  * ============================================================ */
+// 按模型厂商浏览时的优先顺序：指定的厂商排在最前面，其余厂商仍按最近发布时间倒序
+const LATEST_VENDOR_PRIORITY = {
+  '国外': ['openai', 'anthropic', 'google'],
+  '国内': ['deepseek', 'moonshot', 'zhipu'],
+};
+
 function viewLatest() {
   const list = modelsSorted.filter(m => m.status !== 'rumor');
-  let lastMonth = '';
-  const rows = list.map(m => {
-    const month = String(m.date).slice(0, 7);
-    const showMonth = month !== lastMonth;
-    lastMonth = month;
-    const [my, mm] = month.split('-');
-    return `
-    ${showMonth ? `<div class="stage-year" style="font-size:14px;padding:16px 0 6px">${my} 年 ${+mm} 月</div>` : ''}
+  const mode = state.latestSort === 'company' ? 'company' : 'time';
+
+  const rowHtml = m => `
     <div class="rel-item" data-model="${m.id}">
       <div class="rel-date">${fmtDate(m.date)}</div>
       <div style="flex:1;min-width:0">${relName(m)}</div>
       <div class="rel-desc-hidden" style="max-width:340px;color:var(--text-2);font-size:12.5px;line-height:1.7">${esc(m.desc)}</div>
     </div>`;
-  }).join('');
+
+  const companyCount = new Set(list.map(m => m.companyId)).size;
+
+  // 国外模型始终在上，国内模型在下；每个板块内再按所选方式展示
+  const regionHtml = region => {
+    const regionList = list.filter(m => companyById[m.companyId].region === region);
+    if (!regionList.length) return '';
+    const regionCompanies = [...new Set(regionList.map(m => m.companyId))];
+    const flag = region === '国外' ? '🌍' : '🇨🇳';
+    let body = '';
+
+    if (mode === 'company') {
+      // 按模型厂商分组：板块内厂商按各自最新发布的时间倒序，组内同样按发布时间倒序（modelsSorted 已排好）
+      const groups = {};
+      regionList.forEach(m => { (groups[m.companyId] = groups[m.companyId] || []).push(m); });
+      const priority = LATEST_VENDOR_PRIORITY[region] || [];
+      const priorityRank = id => {
+        const i = priority.indexOf(id);
+        return i === -1 ? priority.length : i;
+      };
+      const vendors = COMPANIES.filter(c => c.region === region && groups[c.id] && groups[c.id].length)
+        .sort((a, b) => {
+          const ra = priorityRank(a.id), rb = priorityRank(b.id);
+          if (ra !== rb) return ra - rb;
+          // 未指定优先顺序的厂商，按各自最新发布时间倒序
+          return parseDate(groups[b.id][0].date) - parseDate(groups[a.id][0].date);
+        });
+
+      body = vendors.map(c => {
+        const ms = groups[c.id];
+        return `
+        <div class="card latest-vendor-group" style="--vc:${c.color}">
+          <div class="latest-vendor-head">
+            ${companyLogo(c, 34)}
+            <div style="flex:1;min-width:0">
+              <div class="latest-vendor-name">${esc(c.name)} <span class="chip chip-gray">${esc(c.region)}</span></div>
+              <div class="latest-vendor-meta">${ms.length} 条发布记录 · 最新：${fmtDate(ms[0].date)}</div>
+            </div>
+          </div>
+          <div class="latest-vendor-list">${ms.map(rowHtml).join('')}</div>
+        </div>`;
+      }).join('');
+    } else {
+      let lastMonth = '';
+      body = `<div class="card">${regionList.map(m => {
+        const month = String(m.date).slice(0, 7);
+        const showMonth = month !== lastMonth;
+        lastMonth = month;
+        const [my, mm] = month.split('-');
+        return `
+        ${showMonth ? `<div class="stage-year" style="font-size:14px;padding:16px 0 6px">${my} 年 ${+mm} 月</div>` : ''}
+        ${rowHtml(m)}`;
+      }).join('')}</div>`;
+    }
+
+    return `
+    <section class="latest-region" aria-label="${region}模型">
+      <div class="stage-year latest-region-title">${flag} ${region}模型
+        <span class="stage-note">（${regionCompanies.length} 家厂商 · ${regionList.length} 条发布记录）</span>
+      </div>
+      ${body}
+    </section>`;
+  };
+
+  const body = regionHtml('国外') + regionHtml('国内');
 
   return `
   <div class="view-head">
     <div class="view-title">🔥 最新发布</div>
-    <div class="view-desc">全部 ${list.length} 条发布记录，按时间倒序。这是行业跳动的脉搏 —— 观察 ${COMPANIES.length} 家厂商如何在同一条时间轴上竞速。</div>
+    <div class="view-desc">全部 ${list.length} 条发布记录，${mode === 'company'
+      ? `按模型厂商分组浏览：国外模型在上、国内模型在下。厂商优先顺序：国外 OpenAI（GPT）→ Anthropic（Claude）→ Google（Gemini）；国内 DeepSeek → Kimi → GLM，其余厂商按最近发布时间倒序，组内按时间倒序（共 ${companyCount} 家）。`
+      : `按时间顺序倒序浏览：国外模型在上、国内模型在下，各板块内按发布时间从新到旧。观察 ${COMPANIES.length} 家厂商的发布节奏。`}</div>
   </div>
-  <div class="card">${rows}</div>`;
+  <div class="toolbar latest-toolbar">
+    <span class="latest-sort-label">浏览方式</span>
+    <div class="latest-sort-tabs" role="group" aria-label="最新发布排列方式">
+      <button class="btn ${mode === 'time' ? 'primary' : ''}" data-latest-sort="time" aria-pressed="${mode === 'time'}">🕒 按时间顺序</button>
+      <button class="btn ${mode === 'company' ? 'primary' : ''}" data-latest-sort="company" aria-pressed="${mode === 'company'}">🏢 按模型厂商</button>
+    </div>
+    <span class="result-count">共 ${list.length} 条发布记录 · ${companyCount} 家厂商</span>
+  </div>
+  ${body}`;
 }
 
 /* ============================================================
@@ -363,10 +446,11 @@ function viewVendorDetail(id) {
 
   const openCount = ms.filter(m => m.open === true).length;
 
-  const stageHtml = Object.keys(groups).sort().map(y => `
+  // 年份倒序（最新年份在最上），同年内按发布时间倒序（最新模型在最前）
+  const stageHtml = Object.keys(groups).sort((a, b) => b - a).map(y => `
     <div class="stage-year">${y} 年 · ${eraNote[y] || '持续演进'}<span class="stage-note">（${groups[y].length} 个模型）</span></div>
     <div class="card">
-      ${groups[y].map(m => `
+      ${[...groups[y]].reverse().map(m => `
         <div class="rel-item" data-model="${m.id}">
           <div class="rel-date">${fmtDate(m.date)}</div>
           <div style="flex:1;min-width:0">${relName(m)}</div>
@@ -388,7 +472,7 @@ function viewVendorDetail(id) {
     <div class="stat"><div class="num"><a class="link" href="${c.website}" target="_blank" rel="noopener">官网 ↗</a></div><div class="lbl">${esc(c.website.replace('https://', ''))}</div></div>
   </div>
 
-  <div class="view-title" style="font-size:17px;margin-top:10px">🧬 模型演进史（从早期到最新）</div>
+  <div class="view-title" style="font-size:17px;margin-top:10px">🧬 模型演进史（从最新到早期）</div>
   ${stageHtml}`;
 }
 
@@ -600,10 +684,13 @@ function toggleCompare(id) {
 }
 
 function viewCompare() {
+  // 选择器厂商顺序：深度求索置顶，其余国内厂商在前、国外在后（组内保持原有顺序）
+  const cmpRank = c => c.id === 'deepseek' ? 0 : (c.region === '国内' ? 1 : 2);
+  const cmpCompanies = [...COMPANIES].sort((a, b) => cmpRank(a) - cmpRank(b));
   const pickerHtml = `
   <div class="card">
-    <div class="card-title">选择要对比的模型 <span style="color:var(--text-3);font-weight:400;font-size:12px">最多 4 个 · 当前已选 ${state.compare.length} / 4</span></div>
-    <div class="picker-grid">${COMPANIES.map(c => `
+    <div class="card-title">选择要对比的模型 <span style="color:var(--text-3);font-weight:400;font-size:12px">最多 4 个 · 当前已选 ${state.compare.length} / 4 · 国内厂商在前</span></div>
+    <div class="picker-grid">${cmpCompanies.map(c => `
       <div class="picker-company">
         <h4>${companyLogo(c, 26)} ${esc(c.name)}</h4>
         ${modelsOf(c.id).slice().reverse().map(m => `
@@ -1003,7 +1090,7 @@ function viewBench() {
   return `
   <div class="view-head">
     <div class="view-title">🏆 性能榜</div>
-    <div class="view-desc">各基准测试的模型成绩排行榜。数据来自厂商官方技术报告与公开报道（2026-08 整理）；不同模型评测口径可能不同（cons@64 / Heavy / Pro 等），已在条目下标注，跨模型对比请留意口径差异。</div>
+    <div class="view-desc">各基准测试的模型成绩排行榜。数据来自厂商官方技术报告与公开报道（2026-12 整理）；不同模型评测口径可能不同（cons@64 / Heavy / Pro 等），已在条目下标注，跨模型对比请留意口径差异。</div>
   </div>
 
   <div class="toolbar" style="flex-wrap:wrap">
@@ -1063,6 +1150,474 @@ function bindBench() {
 }
 
 /* ============================================================
+ * 模块九：登录 / 注册（纯前端演示，无真实短信与后端）
+ * ============================================================
+ * 账号保存在浏览器 localStorage（aims-accounts-v1），会话保存在
+ * aims-session-v1。短信验证码与图形验证码均为本地模拟：
+ * 真实上线时把 checkSmsCode / 图形校验 / 账号比对替换为后端接口即可。
+ * ============================================================ */
+const AUTH_KEYS = { accounts: 'aims-accounts-v1', session: 'aims-session-v1' };
+const PHONE_RE = /^1[3-9]\d{9}$/;
+
+function getAccounts() {
+  try { return JSON.parse(localStorage.getItem(AUTH_KEYS.accounts) || '[]'); } catch (e) { return []; }
+}
+function saveAccounts(list) {
+  try { localStorage.setItem(AUTH_KEYS.accounts, JSON.stringify(list)); } catch (e) { /* 隐私模式忽略 */ }
+}
+function getSession() {
+  try { return JSON.parse(localStorage.getItem(AUTH_KEYS.session) || 'null'); } catch (e) { return null; }
+}
+function setSession(s) {
+  try {
+    if (s) localStorage.setItem(AUTH_KEYS.session, JSON.stringify(s));
+    else localStorage.removeItem(AUTH_KEYS.session);
+  } catch (e) { /* 忽略 */ }
+}
+function maskPhone(p) { return p ? p.slice(0, 3) + '****' + p.slice(7) : ''; }
+
+// 演示用短信验证码状态（仅内存，10 分钟有效，60 秒重发）
+const smsState = { phone: '', code: '', expireAt: 0, timer: null, left: 0 };
+
+function newCaptcha() {
+  const chars = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  return Array.from({ length: 4 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+}
+
+function drawCaptcha(code) {
+  const cv = document.getElementById('a-captcha');
+  if (!cv) return;
+  const ctx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#eef2ff';
+  ctx.fillRect(0, 0, W, H);
+  for (let i = 0; i < 5; i++) {
+    ctx.strokeStyle = `rgba(91,140,255,${0.15 + Math.random() * 0.25})`;
+    ctx.beginPath();
+    ctx.moveTo(Math.random() * W, Math.random() * H);
+    ctx.lineTo(Math.random() * W, Math.random() * H);
+    ctx.stroke();
+  }
+  code.split('').forEach((ch, i) => {
+    ctx.save();
+    ctx.font = `bold ${20 + Math.random() * 6}px monospace`;
+    ctx.fillStyle = ['#3b5bdb', '#0ca678', '#e8590c', '#7048e8'][i % 4];
+    ctx.translate(16 + i * 22, H / 2 + (Math.random() * 8 - 4));
+    ctx.rotate((Math.random() - 0.5) * 0.5);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(ch, 0, 0);
+    ctx.restore();
+  });
+}
+
+function authMsg(text, ok) {
+  const el = document.getElementById('a-msg');
+  if (el) { el.textContent = text; el.className = 'auth-msg ' + (ok ? 'ok' : 'err'); }
+}
+
+function smsCodeValid(phone, code) {
+  return !!smsState.code && smsState.phone === phone
+    && smsState.code === String(code).trim()
+    && Date.now() <= smsState.expireAt;
+}
+
+function startSmsCountdown(btn) {
+  smsState.left = 60;
+  btn.disabled = true;
+  clearInterval(smsState.timer);
+  const tick = () => {
+    if (smsState.left <= 0) {
+      btn.disabled = false;
+      btn.textContent = '发送验证码';
+      clearInterval(smsState.timer);
+      return;
+    }
+    btn.textContent = `${smsState.left}s 后重发`;
+    smsState.left--;
+  };
+  tick();
+  smsState.timer = setInterval(tick, 1000);
+}
+
+function sendSmsCode(phone) {
+  if (!PHONE_RE.test(phone)) { authMsg('请输入正确的 11 位手机号'); return false; }
+  smsState.phone = phone;
+  smsState.code = String(Math.floor(100000 + Math.random() * 900000));
+  smsState.expireAt = Date.now() + 10 * 60 * 1000;
+  const tip = document.getElementById('a-sms-tip');
+  if (tip) tip.innerHTML = `📱 模拟短信已发送至 ${esc(maskPhone(phone))}：您的验证码是 <b>${smsState.code}</b>（演示环境，10 分钟内有效）`;
+  return true;
+}
+
+function doLogin(account) {
+  setSession({ phone: account.phone, nick: account.nick, loginAt: Date.now() });
+  authMsg(`登录成功，欢迎 ${account.nick}`, true);
+  setTimeout(() => { location.hash = '#overview'; }, 400);
+}
+
+function viewLogin() {
+  if (!state.authCaptcha) state.authCaptcha = newCaptcha();
+  const tab = state.authTab;
+  const tabBtn = (id, label) =>
+    `<button type="button" class="auth-tab ${tab === id ? 'active' : ''}" data-atab="${id}">${label}</button>`;
+  const smsRow = (inId, btnId) => `
+    <div class="auth-row">
+      <label class="auth-field"><span>短信验证码</span><input type="text" id="${inId}" placeholder="6 位验证码" maxlength="6" inputmode="numeric"></label>
+      <button type="button" class="btn code-btn" id="${btnId}">发送验证码</button>
+    </div>`;
+  const tip = `<div class="sms-tip" id="a-sms-tip" hidden></div>`;
+
+  const forms = {
+    sms: `
+      <form id="a-form-sms" novalidate>
+        <label class="auth-field"><span>手机号</span><input type="tel" id="a-phone-sms" placeholder="11 位手机号" maxlength="11" autocomplete="tel"></label>
+        ${smsRow('a-code-sms', 'a-send-sms')}
+        ${tip}
+        <button type="submit" class="btn primary auth-btn">登 录</button>
+      </form>`,
+    pass: `
+      <form id="a-form-pass" novalidate>
+        <label class="auth-field"><span>手机号</span><input type="tel" id="a-phone-pass" placeholder="11 位手机号" maxlength="11" autocomplete="tel"></label>
+        <label class="auth-field"><span>密码</span><input type="password" id="a-pass-pass" placeholder="登录密码（注册时设置，至少 6 位）" autocomplete="current-password"></label>
+        <div class="auth-row">
+          <label class="auth-field"><span>图形验证码</span><input type="text" id="a-cap-pass" placeholder="右侧字符，不区分大小写" maxlength="4" autocomplete="off"></label>
+          <canvas id="a-captcha" class="captcha" width="96" height="38" title="看不清？点击刷新"></canvas>
+        </div>
+        <button type="submit" class="btn primary auth-btn">登 录</button>
+      </form>`,
+    reg: `
+      <form id="a-form-reg" novalidate>
+        <label class="auth-field"><span>手机号</span><input type="tel" id="a-phone-reg" placeholder="11 位手机号" maxlength="11" autocomplete="tel"></label>
+        ${smsRow('a-code-reg', 'a-send-reg')}
+        ${tip}
+        <label class="auth-field"><span>设置密码（至少 6 位）</span><input type="password" id="a-pass-reg" placeholder="6~20 位密码" maxlength="20" autocomplete="new-password"></label>
+        <label class="auth-field"><span>昵称（选填）</span><input type="text" id="a-nick-reg" placeholder="默认显示手机尾号" maxlength="16"></label>
+        <button type="submit" class="btn primary auth-btn">注册并登录</button>
+      </form>`,
+  };
+
+  return `
+  <div class="auth-wrap">
+    <div class="view-head" style="margin-bottom:0">
+      <div class="view-title">🔐 登录 / 注册</div>
+      <div class="view-desc">登录后可在侧栏查看账号并同步对比清单等偏好。演示环境：账号与验证码均在本机浏览器内完成校验，不发送真实短信。</div>
+    </div>
+    <div class="card auth-card" style="margin-top:14px">
+      <div class="auth-tabs">
+        ${tabBtn('sms', '验证码登录')}${tabBtn('pass', '密码登录')}${tabBtn('reg', '注册')}
+      </div>
+      ${forms[tab] || forms.sms}
+      <div class="auth-msg" id="a-msg"></div>
+      <div class="auth-foot">
+        ${tab === 'reg' ? '已有账号？切换到「验证码登录」或「密码登录」' : '没有账号？切换到「注册」，10 秒完成'}
+      </div>
+    </div>
+  </div>`;
+}
+
+function bindLogin() {
+  document.querySelectorAll('[data-atab]').forEach(b => {
+    b.addEventListener('click', () => { state.authTab = b.dataset.atab; render(); });
+  });
+
+  // 图形验证码：初始绘制 + 点击刷新
+  drawCaptcha(state.authCaptcha);
+  const cv = document.getElementById('a-captcha');
+  if (cv) cv.addEventListener('click', () => {
+    state.authCaptcha = newCaptcha();
+    drawCaptcha(state.authCaptcha);
+    const inp = document.getElementById('a-cap-pass');
+    if (inp) inp.value = '';
+  });
+
+  // 发送验证码（验证码登录 / 注册两个表单共用一套验证码状态）
+  ['a-send-sms', 'a-send-reg'].forEach(id => {
+    const btn = document.getElementById(id);
+    if (!btn) return;
+    btn.addEventListener('click', () => {
+      const phone = (document.getElementById(id === 'a-send-sms' ? 'a-phone-sms' : 'a-phone-reg') || {}).value || '';
+      const tip = document.getElementById('a-sms-tip');
+      if (tip) tip.hidden = false;
+      if (sendSmsCode(phone)) startSmsCountdown(btn);
+    });
+  });
+
+  // 验证码登录
+  const fSms = document.getElementById('a-form-sms');
+  if (fSms) fSms.addEventListener('submit', e => {
+    e.preventDefault();
+    const phone = document.getElementById('a-phone-sms').value.trim();
+    const code = document.getElementById('a-code-sms').value.trim();
+    if (!PHONE_RE.test(phone)) return authMsg('请输入正确的 11 位手机号');
+    if (!smsCodeValid(phone, code)) return authMsg('验证码不正确或已过期，请重新获取');
+    const acc = getAccounts().find(a => a.phone === phone);
+    if (!acc) return authMsg('该手机号尚未注册，请切换到「注册」');
+    doLogin(acc);
+  });
+
+  // 密码登录
+  const fPass = document.getElementById('a-form-pass');
+  if (fPass) fPass.addEventListener('submit', e => {
+    e.preventDefault();
+    const phone = document.getElementById('a-phone-pass').value.trim();
+    const pass = document.getElementById('a-pass-pass').value;
+    const cap = document.getElementById('a-cap-pass').value.trim().toUpperCase();
+    if (!PHONE_RE.test(phone)) return authMsg('请输入正确的 11 位手机号');
+    if (cap !== state.authCaptcha) {
+      state.authCaptcha = newCaptcha();
+      drawCaptcha(state.authCaptcha);
+      document.getElementById('a-cap-pass').value = '';
+      return authMsg('图形验证码不正确，已刷新，请重试');
+    }
+    const acc = getAccounts().find(a => a.phone === phone);
+    if (!acc) return authMsg('该手机号尚未注册，请切换到「注册」');
+    if (acc.pass !== pass) return authMsg('密码不正确，请重试');
+    doLogin(acc);
+  });
+
+  // 注册
+  const fReg = document.getElementById('a-form-reg');
+  if (fReg) fReg.addEventListener('submit', e => {
+    e.preventDefault();
+    const phone = document.getElementById('a-phone-reg').value.trim();
+    const code = document.getElementById('a-code-reg').value.trim();
+    const pass = document.getElementById('a-pass-reg').value;
+    const nick = document.getElementById('a-nick-reg').value.trim() || `用户${phone.slice(-4)}`;
+    if (!PHONE_RE.test(phone)) return authMsg('请输入正确的 11 位手机号');
+    if (!smsCodeValid(phone, code)) return authMsg('短信验证码不正确或已过期，请重新获取');
+    if (pass.length < 6) return authMsg('密码至少 6 位');
+    const list = getAccounts();
+    if (list.some(a => a.phone === phone)) return authMsg('该手机号已注册，请直接登录');
+    const acc = { phone, pass, nick, createdAt: Date.now() };
+    list.push(acc);
+    saveAccounts(list);
+    doLogin(acc);
+  });
+}
+
+/* ---------- 侧栏账号区（未登录：登录入口；已登录：用户信息 + 退出） ---------- */
+function renderAuthBox() {
+  const box = document.getElementById('auth-box');
+  if (!box) return;
+  const s = getSession();
+  box.innerHTML = s
+    ? `<div class="user-chip">
+        <span style="font-size:16px">👤</span>
+        <div style="min-width:0;flex:1">
+          <div class="user-nick">${esc(s.nick)}</div>
+          <div class="user-phone">${esc(maskPhone(s.phone))}</div>
+        </div>
+        <button class="btn" id="btn-logout" title="退出登录">退出</button>
+      </div>`
+    : `<button class="btn ghost" id="btn-login" style="width:100%;margin-bottom:10px">🔐 登录 / 注册</button>`;
+  const l = document.getElementById('btn-login');
+  if (l) l.addEventListener('click', () => { location.hash = '#login'; });
+  const o = document.getElementById('btn-logout');
+  if (o) o.addEventListener('click', () => {
+    setSession(null);
+    if (state.view === 'login') location.hash = '#overview';
+    else render();
+  });
+}
+
+/* ============================================================
+ * 模块九：架构图解（DeepSeek 等，数据来自 js/arch.js）
+ * ============================================================ */
+/* ---------- 示意图渲染器（纯 CSS/HTML，无外部依赖） ---------- */
+function archFlow(rows) {
+  return `<div class="dg">${rows.map((r, i) =>
+    `${i ? `<div class="dg-arrow">${r.arrow || '↓'}</div>` : ''}<div class="dg-node ${r.cls || ''}">${r.text}</div>`
+  ).join('')}</div>`;
+}
+
+const ARCH_DIAGRAMS = {
+  // 细粒度 MoE：路由 → 选 8/256 专家 + 1 共享专家 → 加权输出
+  moe() {
+    const ex = Array.from({ length: 15 }, (_, i) =>
+      `<span class="dg-ex${i < 4 ? ' on' : ''}" title="${i < 4 ? '本 token 被选中' : '未激活'}"></span>`).join('');
+    return `
+    <div class="dg">
+      <div class="dg-node dg-in">输入 Token</div>
+      <div class="dg-arrow">↓</div>
+      <div class="dg-node dg-router">路由器 Router：给每个专家打分</div>
+      <div class="dg-arrow">↓ 选中 Top-8（共 256 个路由专家）+ 1 个共享专家</div>
+      <div class="dg-grid">${ex}<span class="dg-ex dg-shared" title="共享专家（对所有 token 生效）"></span></div>
+      <div class="dg-arrow">↓ 按路由权重加权求和</div>
+      <div class="dg-node dg-out">输出（每 token 激活约 37B / 总参 671B）</div>
+      <div class="dg-note">绝大多数专家不参与当前 token 计算 —— 这就是"总参很大、激活很小"的原因</div>
+    </div>`;
+  },
+  // MLA：KV 缓存压缩对比
+  mla() {
+    return `
+    <div class="dg">
+      <div class="dg-bar-row"><span class="dg-bar-lbl">标准 MHA：完整 KV 缓存</span>
+        <div class="dg-bar"><i style="width:100%"></i></div><b>100%</b></div>
+      <div class="dg-bar-row"><span class="dg-bar-lbl">MLA：低维潜在向量缓存</span>
+        <div class="dg-bar"><i class="ok" style="width:7%"></i></div><b>≈7%</b></div>
+      <div class="dg-arrow">↓</div>
+      <div class="dg-node">K / V → 压缩为低维潜在向量 c<sub>KV</sub> → 注意力计算时上投影还原</div>
+      <div class="dg-note">KV 缓存压缩约 93%：长上下文显存占用与推理成本大幅下降（V2 引入）</div>
+    </div>`;
+  },
+  // FP8 混合精度
+  fp8() {
+    return `
+    <div class="dg">
+      <div class="dg-row2">
+        <div class="dg-node dg-hl">矩阵计算：FP8（E4M3 / E5M2）</div>
+        <div class="dg-node">主权重 / 累加：BF16 高精度保留</div>
+      </div>
+      <div class="dg-arrow">↓ 混合精度协作</div>
+      <div class="dg-node dg-out">几乎不掉点，显存带宽与通信开销大幅降低</div>
+      <div class="dg-note">V3：大规模 FP8 训练的开创性实践，约 557 万美元级训练成本引发行业震动</div>
+    </div>`;
+  },
+  // MTP 多 token 预测
+  mtp() {
+    return `
+    <div class="dg">
+      <div class="dg-toks"><span class="dg-tok">t₁</span><span class="dg-tok">t₂</span><span class="dg-tok">t₃</span><span class="dg-tok dg-tok-q">?</span></div>
+      <div class="dg-arrow">↓</div>
+      <div class="dg-row2">
+        <div class="dg-node">主 Head：预测下一个 token（t₄）</div>
+        <div class="dg-node dg-hl">MTP Head：同时预测下下个 token（t₅）</div>
+      </div>
+      <div class="dg-arrow">↓</div>
+      <div class="dg-node dg-out">训练：每个位置的学习信号更密集；推理：可作投机解码草稿加速</div>
+    </div>`;
+  },
+  // GRPO 纯强化学习
+  grpo() {
+    return `
+    <div class="dg">
+      <div class="dg-steps">
+        <div class="dg-step">① 同一道题<br>采样一组回答</div>
+        <div class="dg-step">② 组内相对打分<br>（无需 critic 价值网络）</div>
+        <div class="dg-step">③ 策略更新<br>奖励高的回答概率↑</div>
+        <div class="dg-step dg-hl">④ 涌现长思维链<br>反思 / 验证 / 回退</div>
+      </div>
+      <div class="dg-note">R1-Zero 完全跳过监督微调，纯 RL 就"涌现"出推理行为（R1，2025-01）</div>
+    </div>`;
+  },
+  // DSA 动态稀疏注意力
+  dsa() {
+    const cell = (on) => `<span class="dg-cell${on ? ' on' : ''}"></span>`;
+    const dense = Array.from({ length: 64 }, () => cell(true)).join('');
+    const sparse = Array.from({ length: 64 }, (_, i) => cell([0, 9, 18, 27, 36, 45, 54, 63, 12, 30].includes(i))).join('');
+    return `
+    <div class="dg">
+      <div class="dg-row2">
+        <div><div class="dg-mat">${dense}</div><div class="dg-cap">稠密注意力：每个 token 看全序列 O(n²)</div></div>
+        <div><div class="dg-mat">${sparse}</div><div class="dg-cap">DSA：索引器先筛出关键 token，只算它们</div></div>
+      </div>
+      <div class="dg-note">V3.2-Exp 引入，长上下文服务成本大降，上线即 API 价格减半</div>
+    </div>`;
+  },
+  // V4.1-Flash：因果编码器-解码器（CED）+ CSA2 + FP4 KV
+  ced() {
+    return `
+    <div class="dg">
+      <div class="dg-node dg-in">输入：图像 + 文本（DeepSeek-ViT + 2 层 MLP 投影）</div>
+      <div class="dg-arrow">↓</div>
+      <div class="dg-node dg-router">编码器 20 层（因果编码器-解码器 CED）</div>
+      <div class="dg-arrow">↓ 末层隐状态投影 → 解码器全局 KV 缓存</div>
+      <div class="dg-node">解码器 20 层 · CSA2 稀疏注意力（Full / Reindex / Reuse）</div>
+      <div class="dg-arrow">↓</div>
+      <div class="dg-node dg-out">文本输出（全局 KV ≈ 890 bytes/token · FP4）</div>
+      <div class="dg-note">KV 缓存约为 V4-Flash 的 1/4（对比 V4 初代约 1/437）；另有 Engram 条件记忆（196B）与 DSpark 推测解码</div>
+    </div>`;
+  },
+  // 未公开架构占位
+  pending() {
+    return `
+    <div class="dg">
+      <div class="dg-node dg-pending">官方尚未完整公开 V4 / V4.1 架构细节</div>
+      <div class="dg-note">已知方向：全新结构系列 · 原生多模态视觉理解 · 更高上限 / 更大吞吐 · 可扩展至更大参数规模。<br>本卡片不做任何推测，待官方技术报告发布后更新。</div>
+    </div>`;
+  },
+};
+
+/* ---------- 图文排版工具：转义后支持 **加粗** 行内标记 ---------- */
+function mdInline(s) {
+  return esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+}
+
+function viewArch() {
+  const a = ARCH.deepseek;
+  const c = companyById[a.companyId];
+
+  const evo = a.evolution.map((e, i) => `
+    ${i ? '<span class="arch-evo-arrow">→</span>' : ''}
+    <div class="arch-evo">
+      <b>${esc(e.ver)}</b><span>${esc(e.date)}</span>
+      <i>${esc(e.node)}</i><u>${esc(e.note)}</u>
+    </div>`).join('');
+
+  const mods = a.modules.map(m => {
+    const dg = (ARCH_DIAGRAMS[m.diagram] || ARCH_DIAGRAMS.pending)();
+    return `
+    <div class="card arch-card">
+      <div class="arch-head">
+        <span class="arch-name">${esc(m.name)}</span>
+        <span class="chip chip-gray">${esc(m.tag)}</span>
+        <span class="arch-since">自 ${esc(m.since)}</span>
+      </div>
+      <p class="arch-desc">${mdInline(m.summary)}</p>
+      <div class="arch-body">
+        <div class="arch-text">
+          <div class="arch-sub">🔍 原理详解</div>
+          ${(m.detail || []).map(p => `<p class="arch-p">${mdInline(p)}</p>`).join('')}
+          ${(m.math || []).length ? `
+          <div class="arch-sub">🧮 关键公式（论文口径）</div>
+          <div class="arch-math">
+            ${m.math.map(f => `<div class="arch-f"><span>${esc(f.label)}</span><code class="arch-formula">${f.html}</code></div>`).join('')}
+          </div>` : ''}
+          ${(m.specs || []).length ? `
+          <div class="arch-sub">📐 关键参数</div>
+          <div class="arch-specs">
+            ${m.specs.map(([k, v]) => `<div class="arch-spec"><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}
+          </div>` : ''}
+          ${(m.points || []).length ? `
+          <div class="arch-sub">🎯 意义与影响</div>
+          <ul class="hl-list" style="margin-top:2px">${m.points.map(p => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}
+          ${(m.refs || []).length ? `
+          <div class="arch-refs">📚 ${m.refs.map(r => esc(r)).join(' ｜ ')}</div>` : ''}
+        </div>
+        <div class="arch-dg-wrap">
+          <div class="arch-sub arch-sub-center">🖼️ 示意图</div>
+          ${dg}
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+
+  return `
+  <div class="view-head">
+    <div class="view-title">🧠 ${esc(a.title)} <span class="chip chip-gray">${esc(c.name)}</span></div>
+    <div class="view-desc">${esc(a.intro)}</div>
+  </div>
+
+  <div class="card" style="margin-bottom:18px;overflow-x:auto">
+    <div class="card-title">🧬 架构演进脉络</div>
+    <div class="arch-evo-strip">${evo}</div>
+  </div>
+
+  <div class="arch-grid">${mods}</div>
+
+  <div class="card" style="margin-top:16px">
+    <div class="card-title">📌 说明</div>
+    <ul class="hl-list" style="margin-top:0">
+      <li>以上图解基于 DeepSeek 公开技术报告与官方发布信息整理；<b>未公开部分不做推测</b>，标注"待披露"。</li>
+      <li>示意图为讲解用途的简化表达，非严格结构图（如专家数量、层数等以官方论文为准）。</li>
+      <li>相关模型的时间线与成绩可在「发布时间线」「性能榜」模块查看。</li>
+    </ul>
+  </div>`;
+}
+
+/* ============================================================
  * 弹窗：模型详情 / 数据说明
  * ============================================================ */
 function openModelModal(id) {
@@ -1109,13 +1664,15 @@ function openReadmeModal() {
     <h4>六大模块</h4>
     <ul>
       <li><b>总览</b>：行业格局速读 + 各厂商现役旗舰</li>
-      <li><b>最新发布</b>：全部发布记录按时间倒序</li>
+      <li><b>最新发布</b>：全部发布记录，可在「按时间顺序 / 按模型厂商」间切换；国外模型在上、国内模型在下</li>
       <li><b>厂商图鉴</b>：${COMPANIES.length} 家厂商档案 + 每个阶段的模型演进史</li>
       <li><b>模型库</b>：全量数据库，支持搜索/筛选/展开详情/加入对比</li>
       <li><b>发布时间线</b>：同一条时间轴上看国内外竞速</li>
       <li><b>模型对比</b>：最多 4 个模型横向对比</li>
       <li><b>价格榜</b>：按输入/输出 API 单价排名，支持国内外筛选</li>
       <li><b>性能榜</b>：SWE-bench / AIME / HLE 等基准排行榜 + 多基准矩阵</li>
+      <li><b>DeepSeek 架构</b>：MLA / MoE / FP8 / MTP / GRPO / DSA 架构图解（纯 CSS 示意图）</li>
+      <li><b>登录演示</b>：手机号 + 验证码/密码/图形验证码（纯前端模拟，账号存本地浏览器）</li>
     </ul>
     <h4>如何更新数据</h4>
     <p>编辑 <code>js/data.js</code>：每条模型记录包含发布时间、参数、上下文、模态、开放性、优势列表、基准成绩等字段，文件头部有完整注释模板。增删改后刷新页面即可生效。</p>
@@ -1128,7 +1685,7 @@ function openReadmeModal() {
     </ul>
     <h4>主要信息来源</h4>
     <ul>${DATA_SOURCES.map(s => `<li><a class="link" href="${s.url}" target="_blank" rel="noopener">${esc(s.label)} ↗</a></li>`).join('')}</ul>
-    <p style="margin-top:12px;color:var(--text-3);font-size:12px">模型数据整理自各厂商官方渠道与公开报道（2026-08）。基准成绩与定价可能随时间变化，商用决策请以官方文档为准。</p>
+    <p style="margin-top:12px;color:var(--text-3);font-size:12px">模型数据整理自各厂商官方渠道与公开报道（2026-12）。基准成绩与定价可能随时间变化，商用决策请以官方文档为准。</p>
   `;
   document.getElementById('modal-mask').hidden = false;
 }
@@ -1157,6 +1714,15 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal()
 document.getElementById('view').addEventListener('click', e => {
   const btn = e.target.closest('[data-region]');
   if (btn) { state.filters.region = btn.dataset.region; render(); }
+});
+
+// 最新发布：并列按钮切换浏览方式（按时间顺序 / 按模型厂商）
+document.getElementById('view').addEventListener('click', e => {
+  const btn = e.target.closest('[data-latest-sort]');
+  if (btn) {
+    state.latestSort = btn.dataset.latestSort === 'company' ? 'company' : 'time';
+    render();
+  }
 });
 
 window.addEventListener('hashchange', router);

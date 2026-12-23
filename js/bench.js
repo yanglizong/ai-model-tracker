@@ -65,4 +65,18 @@ const BENCH = {
     tbench:  { v: 4.6 },
     zaicode: { v: 23.4 },
   },
+  'qwen3-8-flash-next': { deepswe: { v: 58.7, note: '官方模型卡披露' } },
+  'deepseek-v4-1-flash': {
+    gpqa:    { v: 90.9 },
+    hle:     { v: 36.8, note: '纯文本子集 39.1；含工具 63.9' },
+    deepswe: { v: 74.2, note: '官方模型卡披露' },
+    tbench:  { v: 30.0, note: '官方模型卡；Terminal-Bench 2.1 为 90.6、4.0 为 31.2' },
+  },
+  'deepseek-v4-1-flash-1017': {
+    hle:     { v: 42.6, note: '1017 更新版口径' },
+    deepswe: { v: 77.0, note: '官方更新日志披露' },
+  },
+  'claude-fable-5-1': { tbench: { v: 55.8, note: 'Terminal-Bench 4.0；Mythos 5.1 档 60.9' } },
+  'kimi-k3':          { gpqa: { v: 93.5, note: '开源权重最高（2026-09 报道）' } },
+  'gemini-3-8-flash': { tbench: { v: 90.8, note: 'Terminal-Bench 2.1 口径；前代 81.6' } },
 };
