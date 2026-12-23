@@ -135,8 +135,6 @@ const state = {
   priceRegion: 'all',
   priceCompare: ['gpt-5-6', 'claude-4-5-opus', 'deepseek-v4-pro', 'kimi-k3'],  // 价格对比预选
   bench: 'swe',            // 性能榜当前选中的基准 id
-  authTab: 'sms',          // 登录页当前标签：sms | pass | reg
-  authCaptcha: '',         // 登录页图形验证码答案
   compare: [],          // 选中的模型 id，最多 4 个
   expanded: new Set(),  // 模型库中展开的行
 };
@@ -179,7 +177,7 @@ function saveState() {
 
 /* ---------- 路由 ---------- */
 
-const VIEWS = ['overview', 'latest', 'vendors', 'models', 'timeline', 'compare', 'pricing', 'bench', 'arch', 'login'];
+const VIEWS = ['overview', 'latest', 'vendors', 'models', 'timeline', 'compare', 'pricing', 'bench', 'arch'];
 
 function router() {
   const hash = location.hash.replace('#', '') || 'overview';
@@ -207,9 +205,7 @@ function render() {
     case 'pricing':  el.innerHTML = viewPricing();  bindPricing(); break;
     case 'bench':    el.innerHTML = viewBench();    bindBench();   break;
     case 'arch':     el.innerHTML = viewArch();                    break;
-    case 'login':    el.innerHTML = viewLogin();    bindLogin();   break;
   }
-  renderAuthBox();
   saveState();  // 状态变化后持久化（视图切换也一并保存，成本可忽略）
 }
 
@@ -1150,279 +1146,6 @@ function bindBench() {
 }
 
 /* ============================================================
- * 模块九：登录 / 注册（纯前端演示，无真实短信与后端）
- * ============================================================
- * 账号保存在浏览器 localStorage（aims-accounts-v1），会话保存在
- * aims-session-v1。短信验证码与图形验证码均为本地模拟：
- * 真实上线时把 checkSmsCode / 图形校验 / 账号比对替换为后端接口即可。
- * ============================================================ */
-const AUTH_KEYS = { accounts: 'aims-accounts-v1', session: 'aims-session-v1' };
-const PHONE_RE = /^1[3-9]\d{9}$/;
-
-function getAccounts() {
-  try { return JSON.parse(localStorage.getItem(AUTH_KEYS.accounts) || '[]'); } catch (e) { return []; }
-}
-function saveAccounts(list) {
-  try { localStorage.setItem(AUTH_KEYS.accounts, JSON.stringify(list)); } catch (e) { /* 隐私模式忽略 */ }
-}
-function getSession() {
-  try { return JSON.parse(localStorage.getItem(AUTH_KEYS.session) || 'null'); } catch (e) { return null; }
-}
-function setSession(s) {
-  try {
-    if (s) localStorage.setItem(AUTH_KEYS.session, JSON.stringify(s));
-    else localStorage.removeItem(AUTH_KEYS.session);
-  } catch (e) { /* 忽略 */ }
-}
-function maskPhone(p) { return p ? p.slice(0, 3) + '****' + p.slice(7) : ''; }
-
-// 演示用短信验证码状态（仅内存，10 分钟有效，60 秒重发）
-const smsState = { phone: '', code: '', expireAt: 0, timer: null, left: 0 };
-
-function newCaptcha() {
-  const chars = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-  return Array.from({ length: 4 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
-}
-
-function drawCaptcha(code) {
-  const cv = document.getElementById('a-captcha');
-  if (!cv) return;
-  const ctx = cv.getContext('2d');
-  const W = cv.width, H = cv.height;
-  ctx.clearRect(0, 0, W, H);
-  ctx.fillStyle = '#eef2ff';
-  ctx.fillRect(0, 0, W, H);
-  for (let i = 0; i < 5; i++) {
-    ctx.strokeStyle = `rgba(91,140,255,${0.15 + Math.random() * 0.25})`;
-    ctx.beginPath();
-    ctx.moveTo(Math.random() * W, Math.random() * H);
-    ctx.lineTo(Math.random() * W, Math.random() * H);
-    ctx.stroke();
-  }
-  code.split('').forEach((ch, i) => {
-    ctx.save();
-    ctx.font = `bold ${20 + Math.random() * 6}px monospace`;
-    ctx.fillStyle = ['#3b5bdb', '#0ca678', '#e8590c', '#7048e8'][i % 4];
-    ctx.translate(16 + i * 22, H / 2 + (Math.random() * 8 - 4));
-    ctx.rotate((Math.random() - 0.5) * 0.5);
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(ch, 0, 0);
-    ctx.restore();
-  });
-}
-
-function authMsg(text, ok) {
-  const el = document.getElementById('a-msg');
-  if (el) { el.textContent = text; el.className = 'auth-msg ' + (ok ? 'ok' : 'err'); }
-}
-
-function smsCodeValid(phone, code) {
-  return !!smsState.code && smsState.phone === phone
-    && smsState.code === String(code).trim()
-    && Date.now() <= smsState.expireAt;
-}
-
-function startSmsCountdown(btn) {
-  smsState.left = 60;
-  btn.disabled = true;
-  clearInterval(smsState.timer);
-  const tick = () => {
-    if (smsState.left <= 0) {
-      btn.disabled = false;
-      btn.textContent = '发送验证码';
-      clearInterval(smsState.timer);
-      return;
-    }
-    btn.textContent = `${smsState.left}s 后重发`;
-    smsState.left--;
-  };
-  tick();
-  smsState.timer = setInterval(tick, 1000);
-}
-
-function sendSmsCode(phone) {
-  if (!PHONE_RE.test(phone)) { authMsg('请输入正确的 11 位手机号'); return false; }
-  smsState.phone = phone;
-  smsState.code = String(Math.floor(100000 + Math.random() * 900000));
-  smsState.expireAt = Date.now() + 10 * 60 * 1000;
-  const tip = document.getElementById('a-sms-tip');
-  if (tip) tip.innerHTML = `📱 模拟短信已发送至 ${esc(maskPhone(phone))}：您的验证码是 <b>${smsState.code}</b>（演示环境，10 分钟内有效）`;
-  return true;
-}
-
-function doLogin(account) {
-  setSession({ phone: account.phone, nick: account.nick, loginAt: Date.now() });
-  authMsg(`登录成功，欢迎 ${account.nick}`, true);
-  setTimeout(() => { location.hash = '#overview'; }, 400);
-}
-
-function viewLogin() {
-  if (!state.authCaptcha) state.authCaptcha = newCaptcha();
-  const tab = state.authTab;
-  const tabBtn = (id, label) =>
-    `<button type="button" class="auth-tab ${tab === id ? 'active' : ''}" data-atab="${id}">${label}</button>`;
-  const smsRow = (inId, btnId) => `
-    <div class="auth-row">
-      <label class="auth-field"><span>短信验证码</span><input type="text" id="${inId}" placeholder="6 位验证码" maxlength="6" inputmode="numeric"></label>
-      <button type="button" class="btn code-btn" id="${btnId}">发送验证码</button>
-    </div>`;
-  const tip = `<div class="sms-tip" id="a-sms-tip" hidden></div>`;
-
-  const forms = {
-    sms: `
-      <form id="a-form-sms" novalidate>
-        <label class="auth-field"><span>手机号</span><input type="tel" id="a-phone-sms" placeholder="11 位手机号" maxlength="11" autocomplete="tel"></label>
-        ${smsRow('a-code-sms', 'a-send-sms')}
-        ${tip}
-        <button type="submit" class="btn primary auth-btn">登 录</button>
-      </form>`,
-    pass: `
-      <form id="a-form-pass" novalidate>
-        <label class="auth-field"><span>手机号</span><input type="tel" id="a-phone-pass" placeholder="11 位手机号" maxlength="11" autocomplete="tel"></label>
-        <label class="auth-field"><span>密码</span><input type="password" id="a-pass-pass" placeholder="登录密码（注册时设置，至少 6 位）" autocomplete="current-password"></label>
-        <div class="auth-row">
-          <label class="auth-field"><span>图形验证码</span><input type="text" id="a-cap-pass" placeholder="右侧字符，不区分大小写" maxlength="4" autocomplete="off"></label>
-          <canvas id="a-captcha" class="captcha" width="96" height="38" title="看不清？点击刷新"></canvas>
-        </div>
-        <button type="submit" class="btn primary auth-btn">登 录</button>
-      </form>`,
-    reg: `
-      <form id="a-form-reg" novalidate>
-        <label class="auth-field"><span>手机号</span><input type="tel" id="a-phone-reg" placeholder="11 位手机号" maxlength="11" autocomplete="tel"></label>
-        ${smsRow('a-code-reg', 'a-send-reg')}
-        ${tip}
-        <label class="auth-field"><span>设置密码（至少 6 位）</span><input type="password" id="a-pass-reg" placeholder="6~20 位密码" maxlength="20" autocomplete="new-password"></label>
-        <label class="auth-field"><span>昵称（选填）</span><input type="text" id="a-nick-reg" placeholder="默认显示手机尾号" maxlength="16"></label>
-        <button type="submit" class="btn primary auth-btn">注册并登录</button>
-      </form>`,
-  };
-
-  return `
-  <div class="auth-wrap">
-    <div class="view-head" style="margin-bottom:0">
-      <div class="view-title">🔐 登录 / 注册</div>
-      <div class="view-desc">登录后可在侧栏查看账号并同步对比清单等偏好。演示环境：账号与验证码均在本机浏览器内完成校验，不发送真实短信。</div>
-    </div>
-    <div class="card auth-card" style="margin-top:14px">
-      <div class="auth-tabs">
-        ${tabBtn('sms', '验证码登录')}${tabBtn('pass', '密码登录')}${tabBtn('reg', '注册')}
-      </div>
-      ${forms[tab] || forms.sms}
-      <div class="auth-msg" id="a-msg"></div>
-      <div class="auth-foot">
-        ${tab === 'reg' ? '已有账号？切换到「验证码登录」或「密码登录」' : '没有账号？切换到「注册」，10 秒完成'}
-      </div>
-    </div>
-  </div>`;
-}
-
-function bindLogin() {
-  document.querySelectorAll('[data-atab]').forEach(b => {
-    b.addEventListener('click', () => { state.authTab = b.dataset.atab; render(); });
-  });
-
-  // 图形验证码：初始绘制 + 点击刷新
-  drawCaptcha(state.authCaptcha);
-  const cv = document.getElementById('a-captcha');
-  if (cv) cv.addEventListener('click', () => {
-    state.authCaptcha = newCaptcha();
-    drawCaptcha(state.authCaptcha);
-    const inp = document.getElementById('a-cap-pass');
-    if (inp) inp.value = '';
-  });
-
-  // 发送验证码（验证码登录 / 注册两个表单共用一套验证码状态）
-  ['a-send-sms', 'a-send-reg'].forEach(id => {
-    const btn = document.getElementById(id);
-    if (!btn) return;
-    btn.addEventListener('click', () => {
-      const phone = (document.getElementById(id === 'a-send-sms' ? 'a-phone-sms' : 'a-phone-reg') || {}).value || '';
-      const tip = document.getElementById('a-sms-tip');
-      if (tip) tip.hidden = false;
-      if (sendSmsCode(phone)) startSmsCountdown(btn);
-    });
-  });
-
-  // 验证码登录
-  const fSms = document.getElementById('a-form-sms');
-  if (fSms) fSms.addEventListener('submit', e => {
-    e.preventDefault();
-    const phone = document.getElementById('a-phone-sms').value.trim();
-    const code = document.getElementById('a-code-sms').value.trim();
-    if (!PHONE_RE.test(phone)) return authMsg('请输入正确的 11 位手机号');
-    if (!smsCodeValid(phone, code)) return authMsg('验证码不正确或已过期，请重新获取');
-    const acc = getAccounts().find(a => a.phone === phone);
-    if (!acc) return authMsg('该手机号尚未注册，请切换到「注册」');
-    doLogin(acc);
-  });
-
-  // 密码登录
-  const fPass = document.getElementById('a-form-pass');
-  if (fPass) fPass.addEventListener('submit', e => {
-    e.preventDefault();
-    const phone = document.getElementById('a-phone-pass').value.trim();
-    const pass = document.getElementById('a-pass-pass').value;
-    const cap = document.getElementById('a-cap-pass').value.trim().toUpperCase();
-    if (!PHONE_RE.test(phone)) return authMsg('请输入正确的 11 位手机号');
-    if (cap !== state.authCaptcha) {
-      state.authCaptcha = newCaptcha();
-      drawCaptcha(state.authCaptcha);
-      document.getElementById('a-cap-pass').value = '';
-      return authMsg('图形验证码不正确，已刷新，请重试');
-    }
-    const acc = getAccounts().find(a => a.phone === phone);
-    if (!acc) return authMsg('该手机号尚未注册，请切换到「注册」');
-    if (acc.pass !== pass) return authMsg('密码不正确，请重试');
-    doLogin(acc);
-  });
-
-  // 注册
-  const fReg = document.getElementById('a-form-reg');
-  if (fReg) fReg.addEventListener('submit', e => {
-    e.preventDefault();
-    const phone = document.getElementById('a-phone-reg').value.trim();
-    const code = document.getElementById('a-code-reg').value.trim();
-    const pass = document.getElementById('a-pass-reg').value;
-    const nick = document.getElementById('a-nick-reg').value.trim() || `用户${phone.slice(-4)}`;
-    if (!PHONE_RE.test(phone)) return authMsg('请输入正确的 11 位手机号');
-    if (!smsCodeValid(phone, code)) return authMsg('短信验证码不正确或已过期，请重新获取');
-    if (pass.length < 6) return authMsg('密码至少 6 位');
-    const list = getAccounts();
-    if (list.some(a => a.phone === phone)) return authMsg('该手机号已注册，请直接登录');
-    const acc = { phone, pass, nick, createdAt: Date.now() };
-    list.push(acc);
-    saveAccounts(list);
-    doLogin(acc);
-  });
-}
-
-/* ---------- 侧栏账号区（未登录：登录入口；已登录：用户信息 + 退出） ---------- */
-function renderAuthBox() {
-  const box = document.getElementById('auth-box');
-  if (!box) return;
-  const s = getSession();
-  box.innerHTML = s
-    ? `<div class="user-chip">
-        <span style="font-size:16px">👤</span>
-        <div style="min-width:0;flex:1">
-          <div class="user-nick">${esc(s.nick)}</div>
-          <div class="user-phone">${esc(maskPhone(s.phone))}</div>
-        </div>
-        <button class="btn" id="btn-logout" title="退出登录">退出</button>
-      </div>`
-    : `<button class="btn ghost" id="btn-login" style="width:100%;margin-bottom:10px">🔐 登录 / 注册</button>`;
-  const l = document.getElementById('btn-login');
-  if (l) l.addEventListener('click', () => { location.hash = '#login'; });
-  const o = document.getElementById('btn-logout');
-  if (o) o.addEventListener('click', () => {
-    setSession(null);
-    if (state.view === 'login') location.hash = '#overview';
-    else render();
-  });
-}
-
-/* ============================================================
  * 模块九：架构图解（DeepSeek 等，数据来自 js/arch.js）
  * ============================================================ */
 /* ---------- 示意图渲染器（纯 CSS/HTML，无外部依赖） ---------- */
@@ -1661,7 +1384,7 @@ function openReadmeModal() {
   document.getElementById('modal-body').innerHTML = `
     <h3>📖 关于本应用与数据说明</h3>
     <p>这是一个<b>纯静态、零依赖</b>的大模型追踪应用：双击 <code>index.html</code> 即可运行，无需安装任何环境。</p>
-    <h4>六大模块</h4>
+    <h4>九大模块</h4>
     <ul>
       <li><b>总览</b>：行业格局速读 + 各厂商现役旗舰</li>
       <li><b>最新发布</b>：全部发布记录，可在「按时间顺序 / 按模型厂商」间切换；国外模型在上、国内模型在下</li>
@@ -1672,7 +1395,6 @@ function openReadmeModal() {
       <li><b>价格榜</b>：按输入/输出 API 单价排名，支持国内外筛选</li>
       <li><b>性能榜</b>：SWE-bench / AIME / HLE 等基准排行榜 + 多基准矩阵</li>
       <li><b>DeepSeek 架构</b>：MLA / MoE / FP8 / MTP / GRPO / DSA 架构图解（纯 CSS 示意图）</li>
-      <li><b>登录演示</b>：手机号 + 验证码/密码/图形验证码（纯前端模拟，账号存本地浏览器）</li>
     </ul>
     <h4>如何更新数据</h4>
     <p>编辑 <code>js/data.js</code>：每条模型记录包含发布时间、参数、上下文、模态、开放性、优势列表、基准成绩等字段，文件头部有完整注释模板。增删改后刷新页面即可生效。</p>

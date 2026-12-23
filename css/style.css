@@ -408,32 +408,6 @@ table.cmp td.attr { color: var(--text-3); white-space: nowrap; width: 110px; fon
 .top-card .rel-item:hover { background: transparent; }
 .top-card .rel-item:hover .m-ctx { text-decoration: underline; }
 
-/* ===================== 登录 / 注册（前端演示） ===================== */
-.auth-wrap { max-width: 440px; margin: 26px auto 40px; }
-.auth-card { padding: 26px; }
-.auth-tabs { display: flex; gap: 6px; margin-bottom: 18px; background: var(--bg-soft); padding: 4px; border-radius: 9px; }
-.auth-tab { flex: 1; border: none; background: transparent; color: var(--text-3); font-size: 13px; padding: 8px 0; border-radius: 7px; cursor: pointer; transition: all .15s; }
-.auth-tab:hover { color: var(--text); }
-.auth-tab.active { background: var(--accent); color: #fff; font-weight: 600; }
-.auth-field { display: block; margin-bottom: 12px; }
-.auth-field span { display: block; font-size: 12px; color: var(--text-3); margin-bottom: 5px; }
-.auth-field input { width: 100%; box-sizing: border-box; }
-.auth-row { display: flex; gap: 8px; align-items: flex-end; }
-.auth-row .auth-field { flex: 1; margin-bottom: 12px; }
-.code-btn { flex-shrink: 0; width: 118px; height: 38px; font-size: 12px; padding: 0 6px; }
-.code-btn:disabled { opacity: .55; cursor: not-allowed; }
-.captcha { flex-shrink: 0; width: 96px; height: 38px; border-radius: 8px; cursor: pointer; border: 1px solid var(--border); }
-.auth-btn { width: 100%; padding: 10px 0; font-size: 14px; margin-top: 4px; }
-.auth-msg { min-height: 18px; font-size: 12px; margin-top: 8px; }
-.auth-msg.err { color: #ff7b72; }
-.auth-msg.ok { color: var(--accent-2); }
-.sms-tip { margin-top: 4px; margin-bottom: 10px; font-size: 12px; color: var(--accent-2); background: rgba(34, 211, 168, .08); border: 1px dashed rgba(34, 211, 168, .35); border-radius: 8px; padding: 8px 10px; line-height: 1.6; }
-.auth-foot { text-align: center; font-size: 11.5px; color: var(--text-3); margin-top: 14px; }
-.user-chip { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--border-soft); border-radius: 10px; background: var(--bg-soft); margin-bottom: 10px; }
-.user-nick { font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.user-phone { font-size: 11px; color: var(--text-3); font-family: var(--mono); }
-.user-chip .btn { margin-left: auto; padding: 3px 8px; font-size: 11px; flex-shrink: 0; }
-
 /* ===================== 架构图解（DeepSeek 架构） ===================== */
 .arch-evo-strip { display: flex; align-items: stretch; gap: 6px; min-width: max-content; padding-bottom: 4px; }
 .arch-evo {
